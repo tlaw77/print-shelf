@@ -2,6 +2,10 @@
 
 A personal MakerWorld review gallery for collection 41402640. Only the files in docs are published. Public Pages exposes these files, including the collection snapshot. Never commit your browser backup or a session cookie.
 
+## Open a private copy
+
+Open Actions → Print Shelf → a completed run → Artifacts → PrintShelf. Extract the ZIP and open PrintShelf.html in a desktop browser. It includes the collection, uses the internet for thumbnails, and stores edits in that browser. Reuse the same file path and export your edits before replacing a copy. File storage varies by browser. If a scheduled fetch fails, check the last checked date in the download. GitHub does not run HTML from a private repository file viewer.
+
 ## Deployment
 
 Keep the repository private. Use main as the default branch. Enable GitHub Actions. If the account supports Pages for private repositories, choose Settings → Pages → GitHub Actions. Add the Actions repository variable ENABLE_PAGES with value true. Run Actions → Print Shelf → Run workflow with refresh unchecked for the first deployment. The deployment summary provides the actual address. Leave ENABLE_PAGES unset if Pages is unavailable. The daily collection job can still run.
