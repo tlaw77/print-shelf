@@ -1,0 +1,155 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Print Shelf</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:24px;background:#f6f7f2;color:#182f2c;font:16px system-ui}header,nav,section,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}b{font-size:21px;letter-spacing:-1px}button,input,textarea,select,a{font:inherit;color:inherit;padding:11px;border:1px solid #dae1da;border-radius:12px;background:white;min-width:0}button,a{cursor:pointer;font-size:14px;font-weight:600;text-decoration:none}button:hover,a:hover{border-color:#008775}.on,button.primary{background:#12463e;color:white}h1{font-size:clamp(32px,5vw,50px);letter-spacing:-2px;margin:38px 0 18px}nav{gap:5px;margin-bottom:18px}nav button{flex:auto;padding:12px 5px}input{flex:1}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:15px;margin:20px 0}article,aside,dialog{background:white;border:1px solid #dfe5df;border-radius:20px;padding:20px;overflow-wrap:anywhere}article{display:flex;flex-direction:column;gap:14px}article section{justify-content:space-between}article footer{margin-top:auto}article a{background:#d9f6e8;border:none}small,p{color:#536b64;line-height:1.55}aside{text-align:center;background:#e4efe8;padding:42px 18px}dialog{width:min(94%,480px)}dialog::backdrop{background:#102e2977}textarea,dialog input{width:100%;margin:6px 0 16px}svg{width:130px}h2,h3{margin:8px 0}#note{color:#915114}footer{gap:6px}label{display:block} @media(max-width:500px){body{padding:16px}nav button{font-size:12px}select{max-width:44%}}
+article img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#eff3ef}summary{cursor:pointer}details{margin:12px 0}article{padding:14px}h1{margin-top:20px}
+body{padding-bottom:115px}#tools{position:sticky;top:0;background:#f6f7f2;z-index:3;padding:8px 0;gap:5px;border-bottom:1px solid #dfe5df}#tools button,#tray button{padding:10px 8px;font-size:13px}#choose{margin-left:auto}#tray{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,650px);padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:#173932;color:white;z-index:4;border-radius:18px 18px 0 0;justify-content:space-between;gap:5px}#tray button{color:#143d34}#tray[hidden],#undo[hidden]{display:none}
+main.dense,main.medium{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:9px;margin-top:8px}main.medium{grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}
+main aside{grid-column:1/-1}.tile{position:relative;text-align:left;overflow:hidden;padding:0 0 8px;border-radius:11px;display:flex;flex-direction:column;gap:4px;background:white}.tile img,.blank{width:100%;aspect-ratio:1.12;object-fit:cover;background:#dcece5}.tile strong,.tile small{margin:0 6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:1.25;overflow-wrap:anywhere}.tile small{font-size:11px;-webkit-line-clamp:1;margin-top:auto}.tile span{position:absolute;top:4px;right:4px;padding:3px 6px;background:#fff;border-radius:10px}.tile.active{outline:3px solid #078562;background:#d9f6e8}.active span{background:#08775f;color:white}#detail article{padding:0;border:0}#detail img{max-height:40vh;object-fit:contain}#stats{display:block;margin:6px 0}#note:empty{display:none}#choices{max-height:40vh;overflow:auto;gap:6px}#choices button{padding:9px}
+@media(max-width:600px){main.dense{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}main.medium{grid-template-columns:repeat(2,minmax(0,1fr))}.dense .tile strong{font-size:12px}body{padding:12px 10px 115px}#tools button{font-size:12px;padding:10px 7px}h1{font-size:26px;margin:12px 0}nav{margin-bottom:8px}#tray{font-size:13px}#tray button{font-size:12px;padding:10px 6px}}
+
+#filters{gap:5px;margin:9px 0}#filters button{padding:8px 10px;font-size:13px;border-radius:20px}#filters small{color:inherit;opacity:.8;margin-left:5px}
+.wrap{position:relative;display:grid;min-width:0}.wrap .tile{width:100%;height:100%}.quick{position:absolute;top:4px;right:4px;background:#fff;color:#143d34;width:36px;height:36px;padding:0;border-radius:50%;font-size:23px;box-shadow:0 1px 5px #0002}.quick[aria-pressed=true]{color:#ffe27a;background:#12463e}.wrap .tile span{left:4px;right:auto}
+@media(max-width:600px){#filters button{font-size:12px;padding:7px 8px}}
+</style>
+<header><b>▰ Print Shelf</b><button class=primary onclick="add.showModal()">＋ Import models</button></header>
+<h1>My prints</h1><section><a target="_blank" rel="noreferrer" href="https://makerworld.com/en/collections/41402640-default-collection">Default Collection ↗</a><small id="fresh"></small></section>
+<details><summary>Update from MakerWorld</summary><p>GitHub checks MakerWorld daily. Reload to see new models. If verification blocks a check, the last successful snapshot stays available. To add recent models, open the collection, select and copy the new model cards, then choose Import models. Existing IDs are skipped. You can also paste individual model links.</p>
+<p>On iPhone, you can set up a Safari share sheet shortcut with Run JavaScript on Web Page followed by Copy to Clipboard. Use the script below on the collection page after scrolling through new cards. Paste the result in Import models.</p>
+<button onclick="navigator.clipboard.writeText(document.querySelector('#scriptText').value).then(()=>this.textContent='Copied').catch(()=>document.querySelector('#scriptText').select())">Copy shortcut script</button>
+<textarea id=scriptText readonly rows=3>completion([...new Set(Array.from(document.links,a=>a.href).filter(u=>/^https:\/\/makerworld\.com\/(?:[a-z-]+\/)?models\/\d+/i.test(u)))].join('\n'))</textarea></details><nav></nav>
+<section><input type=search placeholder="Search models, categories, notes" id=q oninput="draw()"><select hidden id=cat onchange="draw()" aria-label="Category"></select></section>
+<section id=filters aria-label="Filter by category"></section><section id=tools><button onclick="mode('dense')">Compact</button><button onclick="mode('medium')">Grid</button><button onclick="mode('full')">Cards</button><button id=choose onclick="togglePick()">Select</button></section>
+<section><small id=stats></small><button id=todo onclick="pending=!pending;draw()">To review</button><button hidden id=undo onclick="revert()">Undo category</button></section>
+<section hidden id=tray><strong id=count></strong><button onclick="selectRows()">Select all shown</button><button id=assign onclick="openGroups()">Categorise</button><button onclick="togglePick()">Done</button></section>
+<dialog id=move><h2 id=moveTitle></h2><form onsubmit="event.preventDefault();applyGroup(newGroup.value)"><input id=newGroup placeholder="New category name" required maxlength=70><footer><button class=primary>Create &amp; apply</button><button type=button onclick="move.close()">Cancel</button></footer></form><p>Or confirm an existing category</p><section id=choices></section></dialog>
+<dialog id=detail><footer><button onclick="detail.close()">Close</button><button onclick="step(-1)">← Previous</button><button onclick="step(1)">Next →</button></footer><article></article></dialog>
+<p id=note role=status></p><main></main>
+<footer><button onclick="backup()">Export backup</button><button onclick="file.click()">Load backup</button><input hidden type=file id=file accept=".json"><small id=info></small></footer>
+<dialog id=add><h2>Import models</h2><p>In Handy, share a model and copy its MakerWorld link. Paste one or more links below. On desktop you can also copy a selection of linked model cards from a collection and paste it here.</p>
+<textarea rows=5 id=links placeholder="https://makerworld.com/en/models/…"></textarea>
+<label>Category for new models<input id=batch placeholder="Leave blank to auto-categorise" list=cats></label>
+<p>Only model links are imported. Repeat to add new finds without losing your edits or queue.</p><footer><button class=primary onclick="ingest()">Import</button><button onclick="add.close()">Cancel</button></footer></dialog>
+<dialog id=edit><h2>Edit model</h2><label>Name<input id=titleBox></label><label>Category<input id=groupBox list=cats></label><label>Notes<textarea id=memo rows=3 placeholder="Filament, colour, size…"></textarea></label><footer><button class=primary onclick="saveEdit()">Save</button><button onclick="edit.close()">Cancel</button><button onclick="removeItem()">Remove</button></footer></dialog><datalist id=cats></datalist>
+<script>
+let data=JSON.parse(localStorage.printShelf41402640||'[]'),tab=0,current
+const groups={'Christmas':/christmas|santa|grinch|snowman|xmas|advent|reindeer|snowflake/i,'Printer accessories':/bambu|p2s|h2d|swatch|ironing test|density test|build plate|hotend|purge|ptfe/i,'Bricks & LEGO':/brick|lego/i,'Games & characters':/pokemon|pikachu|minecraft|mario|sonic|spider.man|star wars|disney|tonie|nintendo|kirby|dinosaur|batman|marvel|yoda|game|puzzle|maze/i,'Kitchen':/kitchen|coffee|pistach|snack|mug|bottle|fridge|cup |dish|cutlery/i,'Desk & storage':/gridfinity|drawer|desk|kallax|skadis|pegboard|shelf|shelv/i,'Printer & AMS':/ams|spool|filament|scraper|nozzle|desiccant|poop|x2d|printer/i,'Organisation':/organis|organiz|storage|box|holder|rack|tray/i,'Tech':/router|phone|cable|usb/i,'Toys':/dragon|toy|flexi|fidget|sword|retractable|spinner|snapcube|articulated|transform|blaster|gun/i,'Home':/kitchen|lamp|vase|bathroom|chair|planter|photo|frame|hook|wall|light|door|plant|decor|coaster|keychain/i,'Gifts':/gift|christmas|ornament/i}
+function model(url){
+try{let u=new URL(url),m=u.pathname.match(/^\/(?:[a-z-]+\/)?models\/(\d+)(?:-(.*))?\/?$/i)
+if(!m||!['makerworld.com','www.makerworld.com'].includes(u.host)||u.protocol!='https:'||u.username||u.password)return
+let name=decodeURIComponent(m[2]||'').replaceAll('-',' ').trim()||'Model '+m[1]
+return {id:m[1],url:u.href,name:name[0].toUpperCase()+name.slice(1),group:Object.keys(groups).find(k=>groups[k].test(name))||'Other',notes:'',star:false,done:false,rank:0}
+}catch{}}
+links.onpaste=e=>{let html=e.clipboardData.getData('text/html');if(!html)return
+let t=document.createElement('template');t.innerHTML=html
+let urls=Array.from(t.content.querySelectorAll('a[href]'),a=>new URL(a.getAttribute('href'),'https://makerworld.com').href).filter(model)
+if(urls.length){e.preventDefault();links.value+='\n'+urls.join('\n')}}
+function ingest(){
+let found=(links.value.match(/https:\/\/(?:www\.)?makerworld\.com\/[^\s"<>]+/gi)||[]).map(model).filter(Boolean)
+if(!found.length)return alert('No model links found. Copy links containing /models/ rather than the collection address.')
+let n=0;for(let x of found.reverse())if(!data.some(y=>y.id===x.id)){x.group=batch.value.trim()||x.group;data.unshift(x);n++}
+links.value=batch.value='';add.close();resetView();commit(n+' added · '+(found.length-n)+' duplicates skipped')}
+function resetView(){pending=false;tab=0;q.value=cat.value=''}
+function commit(msg=''){try{localStorage.printShelf41402640=JSON.stringify(data)}catch{msg='Storage unavailable. Export a backup before leaving.'}note.textContent=msg;draw()}
+function el(parent,tag,s,fn){let a=document.createElement(tag);a.textContent=s;if(fn)a.onclick=fn;parent.append(a);return a}
+let density=localStorage.printDensity41402640||'dense',picking=false,pending=false,selected=new Set(),shown=[],previous=[],focusItem
+function mode(m){density=m;localStorage.printDensity41402640=m;draw()}
+function togglePick(){picking=!picking;selected.clear();draw()}
+function selectRows(){if(shown.every(x=>selected.has(x)))shown.forEach(x=>selected.delete(x));else shown.forEach(x=>selected.add(x));draw()}
+function refreshTray(){count.textContent=selected.size+' selected';assign.disabled=!selected.size;tray.hidden=!picking;tray.children[1].textContent=shown.length&&shown.every(x=>selected.has(x))?'Clear shown':'Select all shown'}
+function openGroups(){
+moveTitle.textContent='Categorise '+selected.size+' model'+(selected.size===1?'':'s')
+newGroup.value='';choices.replaceChildren()
+for(let g of [...new Set(data.map(x=>x.group))].sort())el(choices,'button',g+' · '+data.filter(x=>x.group===g).length,()=>applyGroup(g))
+move.showModal()}
+function applyGroup(g){
+g=g.trim();if(!g)return
+g=data.find(x=>x.group.toLowerCase()===g.toLowerCase())?.group||g
+previous=[...selected].map(x=>[x,x.group,x.reviewed])
+for(let x of selected){x.group=g;x.reviewed=true}
+move.close();selected.clear();commit(previous.length+' assigned to '+g)}
+function revert(){for(let [x,g,r] of previous){x.group=g;x.reviewed=r}previous=[];commit('Category change undone')}
+function step(d){if(!shown.length)return;focusItem=shown[(shown.indexOf(focusItem)+d+shown.length)%shown.length];showDetail()}
+function showDetail(){let a=detail.querySelector('article');a.replaceChildren();full(a,focusItem);if(!detail.open)detail.showModal();detail.scrollTop=0}
+function draw(){
+let nav=document.querySelector('nav'),main=document.querySelector('main'),c=cat.value
+nav.replaceChildren();main.replaceChildren();cat.replaceChildren(new Option('All categories',''));cats.replaceChildren()
+for(let k of new Set([...Object.keys(groups),'Other',...data.map(x=>x.group)])){cats.append(new Option(k,k));if(data.some(x=>x.group===k))cat.add(new Option(k+' ('+data.filter(x=>x.group===k).length+')',k))}
+cat.value=c;cat.selectedIndex=Math.max(0,cat.selectedIndex)
+let sets=[data,data.filter(x=>x.star),data.filter(x=>x.rank).sort((a,b)=>a.rank-b.rank),data.filter(x=>x.done)]
+;['All','★ Favourites','Queue','Printed'].forEach((s,i)=>el(nav,'button',s+' '+sets[i].length,()=>{resetView();tab=i;draw()}).className=i===tab?'on':'')
+info.textContent='Saved in this browser · X2D'
+let rows=sets[tab].filter(x=>[x.name,x.group,x.notes,x.id].join(' ').toLowerCase().includes(q.value.trim().toLowerCase()))
+if(pending)rows=rows.filter(x=>!x.reviewed)
+filters.replaceChildren()
+for(let opt of cat.options){
+let g=opt.value,n=g?rows.filter(x=>x.group===g).length:rows.length
+let btn=el(filters,'button',g||'All categories',()=>{cat.value=cat.value===g?'':g;draw()})
+el(btn,'small',' '+n);btn.className=cat.value===g?'on':'';btn.setAttribute('aria-pressed',String(cat.value===g))
+}
+if(cat.value)rows=rows.filter(x=>x.group===cat.value)
+shown=rows
+let layout=picking?'dense':tab===2?'full':density
+main.className=layout
+;['dense','medium','full'].forEach((m,i)=>{tools.children[i].className=m===layout?'on':'';tools.children[i].disabled=picking||tab===2})
+choose.textContent=picking?'Cancel':'Select'
+stats.textContent=rows.length+' shown · '+data.filter(x=>x.reviewed).length+' reviewed'
+todo.className=pending?'on':''
+undo.hidden=!previous.length
+refreshTray()
+if(detail.open){if(rows.includes(focusItem))showDetail();else detail.close()}
+if(!rows.length){
+let a=el(main,'aside','')
+a.innerHTML='<svg viewBox="0 0 160 116"><g stroke="#174c42" stroke-width="3" stroke-linejoin="round"><path fill="#79cbb1" d="M12 80L80 49L148 80L80 112Z"/><path fill="#ffb365" d="M40 26L80 7L120 26V72L80 91L40 72Z"/><path fill="#ffe5ae" d="M40 26L80 45L120 26L80 7Z"/><path fill="none" d="M80 45V91M40 38L80 57L120 38M40 50L80 69L120 50M40 62L80 81L120 62"/></g></svg>'
+el(a,'h2',data.length?'No models in this view':'Plan your first print')
+el(a,'p',data.length?'Try another filter or browse all prints.':'Paste MakerWorld model links to start your shelf. Star your favourites and queue what to print next.')
+el(a,'button',data.length?'Show all':'＋ Import models',()=>{if(data.length){resetView();draw()}else add.showModal()}).className='primary';return}
+for(let x of rows){
+if(layout==='full'){full(el(main,'article',''),x);continue}
+let wrap=el(main,'div','');wrap.className='wrap';let tile=el(wrap,'button','',()=>{if(!picking){focusItem=x;showDetail();return}
+if(selected.has(x))selected.delete(x);else selected.add(x);mark();refreshTray()})
+tile.className='tile';tile.title=x.name
+let pic=el(tile,x.pic?.startsWith('https://makerworld.bblmw.com/')?'img':'div','')
+pic.className='blank';if(pic.tagName==='IMG'){pic.loading='lazy';pic.alt='';pic.referrerPolicy='no-referrer';pic.src=x.pic}
+el(tile,'strong',x.name);el(tile,'small',(x.reviewed?'✓ ':'')+x.group)
+let badge=el(tile,'span','')
+function mark(){let on=selected.has(x);tile.classList.toggle('active',on);tile.setAttribute('aria-pressed',String(on));badge.textContent=picking?(on?'✓':'○'):(x.rank?'#'+(sets[2].indexOf(x)+1):x.done?'✓':'');badge.hidden=!badge.textContent}
+mark()
+if(!picking){
+let quick=el(wrap,'button',x.star?'★':'☆',()=>{x.star=!x.star;commit()})
+quick.className='quick';quick.setAttribute('aria-label','Favourite '+x.name);quick.setAttribute('aria-pressed',String(x.star))
+}
+}}
+function full(a,x){
+let sets=[null,null,data.filter(y=>y.rank).sort((a,b)=>a.rank-b.rank)]
+if(x.pic?.startsWith('https://makerworld.bblmw.com/')){let cover=el(a,'a','');cover.href=x.url;cover.rel='noreferrer';cover.style.cssText='padding:0;background:none';let img=el(cover,'img','');img.loading='lazy';img.alt=x.name;img.referrerPolicy='no-referrer';img.onerror=()=>cover.remove();img.src=x.pic}
+let h=el(a,'section',''),i=sets[2].indexOf(x)
+el(h,'small',(x.rank?'#'+(i+1)+' · ':x.done?'Printed · ':'')+x.group)
+let star=el(h,'button',x.star?'★':'☆',()=>{x.star=!x.star;commit()});star.title='Toggle favourite';star.className=x.star?'on':''
+el(a,'h3',x.name);if(x.notes)el(a,'small',x.notes)
+let f=el(a,'footer',''),link=el(f,'a','MakerWorld ↗');link.href=x.url;link.rel='noreferrer'
+el(f,'button',x.rank?'Unqueue':'+ Queue',()=>{x.rank=x.rank?0:Math.max(0,...sets[2].map(z=>z.rank))+1;x.done=false;commit()})
+el(f,'button','Edit',()=>{if(detail.open)detail.close();current=x;titleBox.value=x.name;groupBox.value=x.group;memo.value=x.notes;edit.showModal()})
+if(tab===2)for(let d of [-1,1]){let y=sets[2][i+d];if(y)el(f,'button',d<0?'↑ Earlier':'↓ Later',()=>{[x.rank,y.rank]=[y.rank,x.rank];commit()})}
+el(f,'button',x.done?'Undo printed':'Mark printed',()=>{x.done=!x.done;x.rank=0;commit()})
+}
+function saveEdit(){current.reviewed=true;previous=[];Object.assign(current,{name:titleBox.value.trim()||current.name,group:groupBox.value.trim()||'Other',notes:memo.value});edit.close();commit()}
+function removeItem(){if(confirm('Remove this model from your shelf?')){let hidden=new Set(JSON.parse(localStorage.printHidden41402640||'[]'));hidden.add(current.id);localStorage.printHidden41402640=JSON.stringify([...hidden]);data=data.filter(x=>x!==current);edit.close();commit()}}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='PrintShelf.json';a.click()}
+file.onchange=async()=>{try{let r=JSON.parse(await file.files[0].text());if(!Array.isArray(r)||!r.every(x=>model(x.url)?.id===x.id&&typeof x.id==='string'&&['name','group','notes','url'].every(k=>typeof x[k]==='string')&&Number.isSafeInteger(x.rank)))throw Error()
+if(confirm('Replace this browser’s shelf with '+r.length+' models?')){selected.clear();previous=[];data=r;resetView();commit();initialise()}}catch{alert('Invalid backup')}file.value=''}
+async function initialise(){
+try{
+let [rows,status]=await Promise.all(['./models.json','./status.json'].map(async path=>(await fetch(path,{cache:'no-store'})).json()))
+fresh.textContent='Last checked '+status.checked+' · '+status.available+' available · '+status.unavailable+' unavailable'
+let hidden=new Set(JSON.parse(localStorage.printHidden41402640||'[]'))
+let lookup=new Map(rows.map(x=>[model(x.url).id,x]))
+for(let x of data){let row=lookup.get(x.id);if(row)x.pic=row.pic;lookup.delete(x.id)}
+{let added=[]
+for(let row of lookup.values()){let x=model(row.url);if(hidden.has(x.id))continue;x.group=Object.keys(groups).find(k=>groups[k].test(row.name))||x.group;added.push({...x,...row})}
+data.unshift(...added);localStorage.printShelf41402640=JSON.stringify(data)
+}
+}catch{note.textContent='Could not load the collection or save it in this browser. Reload to retry.'}
+draw()
+}
+initialise()
+</script>
