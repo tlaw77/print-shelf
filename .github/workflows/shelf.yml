@@ -1,0 +1,61 @@
+name: Print Shelf
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: Check MakerWorld before publishing
+        type: boolean
+        default: true
+permissions: {}
+concurrency:
+  group: print-shelf
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Fetch complete collection
+        if: github.event_name == 'schedule' || inputs.refresh
+        run: |
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+          python3 scripts/refresh.py
+      - run: python3 scripts/refresh.py --check
+      - name: Save verified snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/models.json docs/status.json
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Update MakerWorld snapshot"
+            gh auth setup-git
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: vars.ENABLE_PAGES == 'true'
+        with:
+          path: docs
+  deploy:
+    if: vars.ENABLE_PAGES == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
