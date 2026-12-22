@@ -16,12 +16,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: main
           persist-credentials: false
@@ -42,6 +42,18 @@ jobs:
             gh auth setup-git
             git push origin HEAD:main
           fi
+      - name: Build private download from last verified collection
+        if: success() || failure()
+        run: |
+          python3 scripts/refresh.py --check
+          python3 scripts/offline.py
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: PrintShelf
+          path: PrintShelf.html
+          retention-days: 7
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
         if: vars.ENABLE_PAGES == 'true'
         with:
@@ -49,7 +61,7 @@ jobs:
   deploy:
     if: vars.ENABLE_PAGES == 'true'
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
