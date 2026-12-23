@@ -1,7 +1,7 @@
 name: Print Shelf
 on:
   push:
-    branches: [main]
+  pull_request:
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
@@ -12,26 +12,69 @@ on:
         default: true
 permissions: {}
 concurrency:
-  group: print-shelf
+  group: print-shelf-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: main
           persist-credentials: false
+      - run: python3 scripts/security.py
       - name: Fetch complete collection
-        if: github.event_name == 'schedule' || inputs.refresh
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.refresh)
         run: |
           python3 -m pip install playwright==1.51.0
           python3 -m playwright install --with-deps chromium
           python3 scripts/refresh.py
       - run: python3 scripts/refresh.py --check
+      - name: Check final data before packaging
+        run: python3 scripts/security.py
+      - name: Build standalone download
+        run: python3 scripts/offline.py
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: PrintShelf
+          path: PrintShelf.html
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.refresh)
+        with:
+          name: snapshot
+          path: |
+            docs/models.json
+            docs/status.json
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_PAGES == 'true'
+        with:
+          path: docs
+  save:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'schedule' || inputs.refresh)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot
+          path: incoming
+      - name: Revalidate only the two data files
+        run: |
+          cp incoming/models.json incoming/status.json docs/
+          python3 scripts/security.py
+          python3 scripts/refresh.py --check
       - name: Save verified snapshot
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,25 +85,9 @@ jobs:
             gh auth setup-git
             git push origin HEAD:main
           fi
-      - name: Build private download from last verified collection
-        if: success() || failure()
-        run: |
-          python3 scripts/refresh.py --check
-          python3 scripts/offline.py
-      - uses: actions/upload-artifact@v4
-        if: success() || failure()
-        with:
-          name: PrintShelf
-          path: PrintShelf.html
-          retention-days: 7
-          if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v3
-        if: vars.ENABLE_PAGES == 'true'
-        with:
-          path: docs
   deploy:
-    if: vars.ENABLE_PAGES == 'true'
-    needs: build
+    needs: [build, save]
+    if: always() && needs.build.result == 'success' && (needs.save.result == 'success' || needs.save.result == 'skipped') && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_PAGES == 'true'
     runs-on: ubuntu-24.04
     permissions:
       pages: write
