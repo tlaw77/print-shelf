@@ -12,7 +12,7 @@ def require(ok, message):
         raise SystemExit(message)
 
 
-secret = re.compile(r'gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[\w]{35,}|(?:AKIA|ASIA)[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|sk-[\w-]{25,}|(?:password|api[_-]?key|access[_-]?token|client_secret)\s*[:=]\s*[\x22\x27][^\x22\x27\n]{8,}[\x22\x27]|https?://[^/\s]+:[^/\s]+@', re.I)
+secret = re.compile(r'gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[\w]{35,}|(?:AKIA|ASIA)[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?<![A-Za-z0-9])sk-[\w-]{25,}|(?:password|api[_-]?key|access[_-]?token|client_secret)\s*[:=]\s*[\x22\x27][^\x22\x27\n]{8,}[\x22\x27]|https?://[^/\s]+:[^/\s]+@', re.I)
 
 
 def check_model(row):
@@ -50,6 +50,7 @@ def main():
     for change in [{'notes':'personal'},{'star':True},{'rank':1},{'url':'javascript:void(0)'},{'pic':'https://makerworld.bblmw.com.invalid/a'},{'pic':'https://makerworld.bblmw.com/a?token=test'}]:
         require(not check_model({**rows[0],**change}),'Negative test failed')
     require(secret.search('ghp_'+'a'*36),'Credential detector self-test failed')
+    require(secret.search('sk-'+'a'*32) and not secret.search('desk-'+'a'*32),'Token boundary test failed')
     print('Release checks passed for',len(rows),'public models')
 
 
