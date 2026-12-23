@@ -1,0 +1,57 @@
+"""Offline checks for source and release inputs. Never echo matched values."""
+import json
+import re
+import subprocess
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qsl
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+secret = re.compile(r'gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[\w]{35,}|(?:AKIA|ASIA)[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|sk-[\w-]{25,}|(?:password|api[_-]?key|access[_-]?token|client_secret)\s*[:=]\s*[\x22\x27][^\x22\x27\n]{8,}[\x22\x27]|https?://[^/\s]+:[^/\s]+@', re.I)
+
+
+def check_model(row):
+    if not isinstance(row, dict) or set(row) != {'name','url','pic'}:
+        return False
+    if not all(isinstance(v,str) and v.strip() and len(v)<=2048 and not re.search(r'[\x00-\x1f\\]',v) for v in row.values()):
+        return False
+    if not re.fullmatch(r'https://makerworld\.com/en/models/[0-9]+(?:-[^/?#\s]*)?',row['url']):
+        return False
+    pic=urlsplit(row['pic'])
+    return (pic.scheme=='https' and pic.netloc=='makerworld.bblmw.com' and pic.path.startswith('/')
+            and not pic.fragment and all(k=='x-oss-process' for k,v in parse_qsl(pic.query,keep_blank_values=True)))
+
+
+def main():
+    tracked=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
+    for name in filter(None,tracked):
+        f=Path(name)
+        require(f.is_file() and not f.is_symlink(),'Unexpected repository entry')
+        require(not re.search(r'(^|/)(\.env(?:\..*)?|PrintShelf\.json|cookies.*|id_rsa|credentials.*|.*\.(?:pem|p12|key|pfx))$',name,re.I),'Private file detected')
+        require(not secret.search(f.read_text()),'Potential credential detected. Inspect locally.')
+    allowed={'index.html','models.json','status.json'}
+    docs=Path('docs')
+    require(not docs.is_symlink() and {f.name for f in docs.iterdir()}==allowed,'Unexpected publication contents')
+    for path in docs.iterdir():
+        require(path.is_file() and not path.is_symlink() and not secret.search(path.read_text()),'Unsafe release input')
+    status=json.loads((docs/'status.json').read_text())
+    require(set(status)=={'checked','available','unavailable'},'Unexpected status fields')
+    date.fromisoformat(status['checked'])
+    require(all(type(status[k]) is int and status[k]>=0 for k in ('available','unavailable')),'Invalid counts')
+    rows=json.loads((docs/'models.json').read_text())
+    require(isinstance(rows,list) and rows and len(rows)==status['available'],'Incomplete snapshot')
+    require(all(map(check_model,rows)),'Unexpected model fields or URL')
+    require(len({re.search(r'/models/(\d+)',r['url'])[1] for r in rows})==len(rows),'Duplicate model ID')
+    for change in [{'notes':'personal'},{'star':True},{'rank':1},{'url':'javascript:void(0)'},{'pic':'https://makerworld.bblmw.com.invalid/a'},{'pic':'https://makerworld.bblmw.com/a?token=test'}]:
+        require(not check_model({**rows[0],**change}),'Negative test failed')
+    require(secret.search('ghp_'+'a'*36),'Credential detector self-test failed')
+    print('Release checks passed for',len(rows),'public models')
+
+
+if __name__=='__main__':
+    main()
