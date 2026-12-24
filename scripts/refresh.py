@@ -17,6 +17,65 @@ def validate(rows, total, unavailable):
         assert set(row)=={'name','pic','url'}
     assert rows and len(rows)+unavailable==total, 'Incomplete collection'
 
+def count(s):
+    m=re.fullmatch(r'([\d.]+)\s*([km]?)',s.strip().lower().replace(',',''))
+    if m and m[1].replace('.','',1).isdigit():
+        n=round(float(m[1])*{'':1,'k':1000,'m':1000000}[m[2]])
+        if n<=10**9: return n
+
+def profile(text):
+    if re.search(r'Print Files \(0\)\s+Add the first print profile',text,re.I): return [0,0]
+    section=re.split(r'Print (?:Files|Profiles?)\s*\(\d+\)',text,1,flags=re.I)
+    if len(section)<2: return None
+    part=re.split(r'Open in Bambu Studio|Description|Reviews',section[1],1)[0][:1800]
+    m=re.search(r'(?im)^\s*(?:(\d+(?:\.\d+)?)\s*h(?:ours?)?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?\s+(\d+)\s*plates?\b',part)
+    if m and (m[1] or m[2]):
+        n=round(float(m[1] or 0)*60)+int(m[2] or 0)
+        if 0<n<=525600 and 0<int(m[3])<=1000: return [n,int(m[3])]
+
+def enrich(page,rows):
+    import time
+    html=(ROOT/'index.html').read_text()
+    def defaults(key):
+        return json.loads(re.search('const '+key+r'=(\{[^\n]+\})',html)[1])
+    times,counts=defaults('profileTimes'),defaults('community')
+    prior=json.loads((ROOT/'status.json').read_text()).get('reads',{})
+    reads={}
+    links={}
+    for row in rows:
+        k=re.search(r'/models/(\d+)',row['url'])[1]
+        links[k]=row['url']
+        reads[k]=prior.get(k,times.get(k,[None,None])+counts.get(k,[None,None])+[None])
+    cards=page.eval_on_selector_all('a[href*="/models/"]',r"""links=>links.filter(a=>a.querySelector('img')).map(a=>{
+        let el=a
+        for(let i=0;i<8&&el;i++,el=el.parentElement){
+            if(new Set([...el.querySelectorAll('a[href*="/models/"]')].map(x=>x.pathname)).size>1)break
+            let lines=el.innerText.trim().split(/\n/).map(x=>x.trim())
+            if(lines.length>=3&&lines.slice(-2).every(x=>/^[\d,.]+\s*[km]?$/i.test(x)))return [a.pathname.split('/models/')[1].split('-')[0],lines.at(-2)]
+        }
+    }).filter(Boolean)""")
+    for k,s in cards:
+        if k in reads and count(s)!=None: reads[k][2]=count(s)
+    start=time.monotonic()
+    for k in sorted(reads,key=lambda k:(reads[k][4] or 0,bool(reads[k][0]),reads[k][3]!=None))[:24]:
+        if time.monotonic()-start>210: break
+        try:
+            resp=page.goto(links[k],wait_until='domcontentloaded',timeout=12000)
+            if not resp or resp.status in (403,429,503): break
+            if not resp.ok or not re.match(r'https://makerworld.com/en/models/'+k+r'\b',page.url): continue
+            page.wait_for_timeout(1500)
+            text=page.locator('body').inner_text(timeout=3000)
+            if re.search('verify you are human|security verification|just a moment',text,re.I): break
+            value=profile(text)
+            if value and (value[0] or not reads[k][0]): reads[k][:2]=value
+            match=re.search(r'\n([\d,. kKmM]+)\nBoost\n',text.split('Print Files (')[-1])
+            if match and count(match[1]) is not None:
+                reads[k][3]=count(match[1])
+            reads[k][4]=int(time.time())
+        except Exception:
+            break
+    return reads
+
 def refresh():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
@@ -44,15 +103,18 @@ def refresh():
             page.keyboard.press('End')
             page.wait_for_timeout(2200)
             if 'verify you are human' in body().lower(): raise RuntimeError('Verification required')
+        validate(list(items.values()),total,unavailable)
+        stamp=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        reads=enrich(page,list(items.values()))
         browser.close()
     rows=list(items.values())
     validate(rows,total,unavailable)
     old=json.loads((ROOT/'models.json').read_text())
     if len(rows)<len(old)*.8: raise RuntimeError('Large drop in count, review before replacing')
     (ROOT/'models.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2)+'\n')
-    status=dict(checked=datetime.now(timezone.utc).date().isoformat(),available=len(rows),unavailable=unavailable)
+    status=dict(reads=reads,checked=stamp[:10],checkedAt=stamp,available=len(rows),unavailable=unavailable)
     (ROOT/'status.json').write_text(json.dumps(status)+'\n')
-    print(status)
+    print('Available',len(rows),'with print times',sum(bool(v[0]) for v in reads.values()))
 
 if __name__=='__main__':
     if '--check' in sys.argv:

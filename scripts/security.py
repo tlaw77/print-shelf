@@ -2,7 +2,7 @@
 import json
 import re
 import subprocess
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qsl
 
@@ -40,13 +40,22 @@ def main():
     for path in docs.iterdir():
         require(path.is_file() and not path.is_symlink() and not secret.search(path.read_text()),'Unsafe release input')
     status=json.loads((docs/'status.json').read_text())
-    require(set(status)=={'checked','available','unavailable'},'Unexpected status fields')
+    require(set(status)-{'checkedAt','reads'}=={'checked','available','unavailable'},'Unexpected status fields')
     date.fromisoformat(status['checked'])
+    if 'checkedAt' in status:
+        stamp=status['checkedAt']
+        require(isinstance(stamp,str) and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ',stamp) and stamp[:10]==status['checked'],'Invalid check time')
+        datetime.strptime(stamp,'%Y-%m-%dT%H:%M:%SZ')
     require(all(type(status[k]) is int and status[k]>=0 for k in ('available','unavailable')),'Invalid counts')
     rows=json.loads((docs/'models.json').read_text())
     require(isinstance(rows,list) and rows and len(rows)==status['available'],'Incomplete snapshot')
     require(all(map(check_model,rows)),'Unexpected model fields or URL')
     require(len({re.search(r'/models/(\d+)',r['url'])[1] for r in rows})==len(rows),'Duplicate model ID')
+    ids={re.search(r'/models/(\d+)',r['url'])[1] for r in rows}
+    reads=status.get('reads',{})
+    require(isinstance(reads,dict) and set(reads)<=ids,'Unexpected model reads')
+    for v in reads.values():
+        require(isinstance(v,list) and len(v)==5 and all(x is None or type(x) is int and 0<=x<=cap for x,cap in zip(v,[525600,1000,10**9,10**9,10**10])),'Invalid model metrics')
     for change in [{'notes':'personal'},{'star':True},{'rank':1},{'url':'javascript:void(0)'},{'pic':'https://makerworld.bblmw.com.invalid/a'},{'pic':'https://makerworld.bblmw.com/a?token=test'}]:
         require(not check_model({**rows[0],**change}),'Negative test failed')
     require(secret.search('ghp_'+'a'*36),'Credential detector self-test failed')
