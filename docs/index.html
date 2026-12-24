@@ -210,21 +210,43 @@ function removeItem(){if(confirm('Remove this model from your shelf?')){let hidd
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='PrintShelf.json';a.click()}
 file.onchange=async()=>{try{let r=JSON.parse(await file.files[0].text());if(!Array.isArray(r)||!r.every(x=>model(x.url)?.id===x.id&&typeof x.id==='string'&&['name','group','notes','url'].every(k=>typeof x[k]==='string')&&Number.isSafeInteger(x.rank)&&(x.minutes===undefined||x.minutes===0||personalTime(x)>0)))throw Error()
 if(confirm('Replace this browser’s shelf with '+r.length+' models?')){selected.clear();previous=[];data=r;resetView();commit();initialise()}}catch{alert('Invalid backup')}file.value=''}
+let refreshing=false,lastCheck=0
 async function initialise(){
+if(refreshing)return
+refreshing=true
 try{
 let [rows,status]=await Promise.all(['./models.json','./status.json'].map(async path=>(await fetch(path,{cache:'no-store'})).json()))
-fresh.textContent='Last checked '+status.checked+' · '+status.available+' available · '+status.unavailable+' unavailable'
+if(!Array.isArray(rows)||rows.length!==status.available||!rows.length||rows.some(r=>!model(r.url)||typeof r.name!=='string'||typeof r.pic!=='string'||!r.pic.startsWith('https://makerworld.bblmw.com/')))throw Error()
+let supplement=status.checked==='2026-12-21'&&status.available===247
+if(supplement)rows.unshift(...[{"name":"Vacuum ring Version 2 for filament vacuum bags","url":"https://makerworld.com/en/models/1298889-vacuum-ring-version-2-for-filament-vacuum-bags","pic":"https://makerworld.bblmw.com/makerworld/model/US9f62d6027bd4d9/design/2025-04-08_fad413f60c3848.jpg?x-oss-process=image/resize,w_400/format,webp"},{"name":"Wall-Mounted Toilet Roll Shelf","url":"https://makerworld.com/en/models/1541615-wall-mounted-toilet-roll-shelf","pic":"https://makerworld.bblmw.com/makerworld/model/USa1a795f8956c40/design/2025-06-22_664a0041228018.jpg?x-oss-process=image/resize,w_400/format,webp"},{"name":"Silica gel dryer | In just 1:30 hours, FastFast","url":"https://makerworld.com/en/models/1552641-silica-gel-dryer-in-just-1-30-hours-fastfast","pic":"https://makerworld.bblmw.com/makerworld/model/US992aed03de2a47/design/2025-06-26_b68b1611c024c.gif?x-oss-process=image/resize,w_400/format,jpeg"},{"name":"Vacuum Bag Valve Aid 2.0","url":"https://makerworld.com/en/models/3181752-vacuum-bag-valve-aid-2-0","pic":"https://makerworld.bblmw.com/makerworld/model/US19919ba246a6a3/design/437fad9acff5213f.jpg?x-oss-process=image/resize,w_400/format,webp"}])
+fresh.textContent=(supplement?'Collection 21 Dec + additions 23 Dec 2026':'Collection checked '+status.checked)+' · '+rows.length+' available · Auto-add on'
+lastCheck=Date.now()
 let hidden=new Set(JSON.parse(localStorage.printHidden41402640||'[]'))
 let lookup=new Map(rows.map(x=>[model(x.url).id,x]))
 for(let x of data){let row=lookup.get(x.id);if(row)x.pic=row.pic;lookup.delete(x.id)}
 {let added=[]
 for(let row of lookup.values()){let x=model(row.url);if(hidden.has(x.id))continue;x.group=Object.keys(groups).find(k=>groups[k].test(row.name))||x.group;added.push({...x,...row})}
-data.unshift(...added);localStorage.printShelf41402640=JSON.stringify(data)
+data.unshift(...added)
+let saved=JSON.stringify(data)
+if(localStorage.printShelf41402640!==saved)localStorage.printShelf41402640=saved
+if(added.length&&data.length>added.length)note.textContent=added.length+' new model'+(added.length===1?'':'s')+' added to your shelf.'
 }
-}catch{note.textContent='Could not load the collection or save it in this browser. Reload to retry.'}
+ }catch{note.textContent='Could not refresh or save the shelf. Check your connection and browser storage.'}
+finally{refreshing=false}
 draw()
 }
+function checkShelf(){
+ if(document.hidden||Date.now()-lastCheck<60000||document.querySelector('dialog[open]')||picking)return
+ let stored=localStorage.printShelf41402640
+ if(stored&&stored!==JSON.stringify(data)){data=JSON.parse(stored);previous=[];selected.clear()}
+ initialise()
+}
+document.addEventListener('visibilitychange',checkShelf)
+window.addEventListener('pageshow',checkShelf)
+window.addEventListener('online',checkShelf)
+setInterval(checkShelf,900000)
 initialise()
 </script>
+
 
 
