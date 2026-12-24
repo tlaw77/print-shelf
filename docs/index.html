@@ -112,7 +112,7 @@ function meetsLimits(x){
 function timeSort(a,b,dir){let u=duration(a),v=duration(b);return !u||!v?Number(!u)-Number(!v):dir*(u-v)}
 function metrics(a,x,full=false){
  let minutes=duration(x)
- let chip=el(a,'div',(minutes?'◷ ':'')+displayTime(minutes)+(full&&minutes?' estimated':''))
+ let chip=el(a,'div',(minutes?'◷ ':'')+(minutes||profileTimes[x.id]?.[1]!==0?displayTime(minutes):'No print profile')+(full&&minutes?' estimated':''))
  let plates=personalTime(x)?0:profileTimes[x.id]?.[1]
  if(plates&&(full||plates>1))chip.append(' · '+plates+(plates===1?' plate':' plates'))
  if(full&&minutes)el(a,'small',personalTime(x)?'Your estimate':'First MakerWorld profile · All printers. Check your selected profile in Handy.').style.display='block'
@@ -244,7 +244,7 @@ let [rows,status]=await Promise.all(['./models.json','./status.json'].map(async 
 if(!Array.isArray(rows)||rows.length!==status.available||!rows.length||rows.some(r=>!model(r.url)||typeof r.name!=='string'||typeof r.pic!=='string'||!r.pic.startsWith('https://makerworld.bblmw.com/')))throw Error()
 for(const [id,v] of Object.entries(status.reads||{})){
  if(!/^\d+$/.test(id)||!Array.isArray(v))continue
- if(v[0]>0)profileTimes[id]=v.slice(0,2)
+ if(Number.isInteger(v[0])&&v[0]>=0)profileTimes[id]=v.slice(0,2)
  community[id]=[v[2]??community[id]?.[0],v[3]??community[id]?.[1]]
 }
 let supplement=status.checked==='2026-12-21'&&status.available===247
