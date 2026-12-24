@@ -40,7 +40,7 @@ def main():
     for path in docs.iterdir():
         require(path.is_file() and not path.is_symlink() and not secret.search(path.read_text()),'Unsafe release input')
     status=json.loads((docs/'status.json').read_text())
-    require(set(status)-{'checkedAt','reads'}=={'checked','available','unavailable'},'Unexpected status fields')
+    require(set(status)-{'checkedAt','reads','discovery'}=={'checked','available','unavailable'},'Unexpected status fields')
     date.fromisoformat(status['checked'])
     if 'checkedAt' in status:
         stamp=status['checkedAt']
@@ -56,6 +56,21 @@ def main():
     require(isinstance(reads,dict) and set(reads)<=ids,'Unexpected model reads')
     for v in reads.values():
         require(isinstance(v,list) and len(v)==5 and all(x is None or type(x) is int and 0<=x<=cap for x,cap in zip(v,[525600,1000,10**9,10**9,10**10])),'Invalid model metrics')
+    if 'discovery' in status:
+        disc=status['discovery']
+        require(set(disc)=={'date','items'},'Invalid discovery format')
+        date.fromisoformat(disc['date'])
+        items=disc['items']
+        require(isinstance(items,list) and 100<=len(items)<=200,'Incomplete rankings')
+        for x in items:
+            require(set(x)<={'name','url','pic','by','d','l','downloads','likes','b','m','seen'} and ('d' in x or 'l' in x),'Unexpected ranking field')
+            require(check_model({k:x[k] for k in ('url','pic','name')}),'Invalid discovery card')
+            require(type(x['by']) is str and 0<len(x['by'])<=256,'Invalid creator')
+            require(all(type(x[k]) is int and 0<=x[k]<=10**10 for k in set(x)-{'name','url','pic','by'}),'Invalid metric')
+            require('downloads' in x and 'likes' in x,'Missing counts')
+        require(len({x['url'].split('/models/')[1].split('-')[0] for x in items})==len(items),'Duplicate discovery ID')
+        for k in ('d','l'):
+            require(sorted(x[k] for x in items if k in x)==list(range(1,101)),'Missing ranks')
     for change in [{'notes':'personal'},{'star':True},{'rank':1},{'url':'javascript:void(0)'},{'pic':'https://makerworld.bblmw.com.invalid/a'},{'pic':'https://makerworld.bblmw.com/a?token=test'}]:
         require(not check_model({**rows[0],**change}),'Negative test failed')
     require(secret.search('ghp_'+'a'*36),'Credential detector self-test failed')

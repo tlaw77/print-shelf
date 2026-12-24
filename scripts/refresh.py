@@ -76,6 +76,57 @@ def enrich(page,rows):
             break
     return reads
 
+def discover(page,old):
+    import time
+    start=time.monotonic()
+    merged={}
+    previous={v['url']:v for v in old.get('items',[])}
+    for key,order in [('d','downloadCount'),('l','likeCount')]:
+        url='https://makerworld.com/en/3d-models?designCreateSince=0&orderBy='+order
+        resp=page.goto(url,wait_until='domcontentloaded',timeout=20000)
+        if not resp or not resp.ok: raise ValueError('Catalogue unavailable')
+        for _ in range(24):
+            page.wait_for_timeout(1450)
+            if 'verification' in page.title().lower() or 'just a moment' in page.title().lower(): raise ValueError('Verification')
+            cards=page.eval_on_selector_all('a[href*="/models/"] img',r"""imgs=>imgs.map(i=>{
+              let a=i.closest('a'),e=a
+              while(e&&e.innerText.split('\n').length<4)e=e.parentElement
+              return [a.origin+a.pathname,i.currentSrc||i.src,e?.innerText.split('\n').slice(-4)]
+            }).slice(0,100)""")
+            if len(cards)==100: break
+            page.keyboard.press('End')
+        if len(cards)!=100 or order not in page.url: raise ValueError('Incomplete ranking')
+        last=10**10
+        for rank,(url,pic,lines) in enumerate(cards,1):
+            name,by,d,l=lines
+            row=dict(url=url,pic=pic,name=name,by=by,downloads=count(d),likes=count(l))
+            if not re.fullmatch(r'https://makerworld.com/en/models/\d+(-[^/?#\s]+)?',url): raise ValueError('Invalid model')
+            n=row['downloads' if key=='d' else 'likes']
+            if n is None or n>last*1.03: raise ValueError('Unexpected order')
+            last=n
+            item=merged.setdefault(url,row)
+            if key in item: raise ValueError('Repeated rank')
+            item[key]=rank
+            for field in ('b','m','seen'):
+                if field in previous.get(url,{}): item[field]=previous[url][field]
+    for x in sorted(merged.values(),key=lambda x:x.get('seen',0))[:20]:
+        if time.monotonic()-start>145: break
+        try:
+            resp=page.goto(x['url'],wait_until='domcontentloaded',timeout=10000)
+            if not resp or not resp.ok or 'just a moment' in page.title().lower(): break
+            page.wait_for_timeout(1600)
+            body=page.locator('body').inner_text(timeout=3000)
+            if re.search('verify you are human|security verification',body,re.I): break
+            val=profile(body)
+            if val and val[0]: x['m']=val[0]
+            match=re.search(r'\n([\d,. kKmM]+)\nBoost\n',body.split('Print Files (')[-1])
+            if match and count(match[1]) is not None:
+                x['b']=count(match[1])
+                x['seen']=int(time.time())
+        except Exception:
+            break
+    return dict(date=datetime.now(timezone.utc).date().isoformat(),items=list(merged.values()))
+
 def refresh():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
@@ -106,6 +157,10 @@ def refresh():
         validate(list(items.values()),total,unavailable)
         stamp=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         reads=enrich(page,list(items.values()))
+        disc=json.loads((ROOT/'status.json').read_text()).get('discovery')
+        if not re.search('verify you are human|security verification|just a moment',page.title(),re.I):
+            try: disc=discover(page,disc or {})
+            except Exception: print('Retaining previous discovery lists')
         browser.close()
     rows=list(items.values())
     validate(rows,total,unavailable)
@@ -113,6 +168,7 @@ def refresh():
     if len(rows)<len(old)*.8: raise RuntimeError('Large drop in count, review before replacing')
     (ROOT/'models.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2)+'\n')
     status=dict(reads=reads,checked=stamp[:10],checkedAt=stamp,available=len(rows),unavailable=unavailable)
+    if disc: status['discovery']=disc
     (ROOT/'status.json').write_text(json.dumps(status)+'\n')
     print('Available',len(rows),'with print times',sum(bool(v[0]) for v in reads.values()))
 
