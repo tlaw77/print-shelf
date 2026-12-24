@@ -19,9 +19,43 @@ main aside{grid-column:1/-1}.tile{position:relative;text-align:left;overflow:hid
 .clock{display:inline-block;align-self:start;margin:4px 5px;padding:3px 7px;border-radius:8px;font:600 12px system-ui;color:#465551;background:#edf0ef}
 .t1{background:#d4f6df;color:#175734}.t2{background:#fff1b1;color:#664700}.t3{background:#ffdfbd;color:#823d08}.t4{background:#ffdad7;color:#90231c}.t5{background:#e8dcff;color:#542b88}
 #queueTime{display:block;color:#17594c;font-weight:600}#queueTime:empty{display:none}
-#fresh{display:block;overflow:visible;line-height:1.55;font-size:13px;margin:0;white-space:pre-line}#fresh time{font-weight:600}section:has(#fresh){flex-wrap:wrap;gap:6px}</style>
+#fresh{display:block;overflow:visible;line-height:1.55;font-size:13px;margin:0;white-space:pre-line}#fresh time{font-weight:600}section:has(#fresh){flex-wrap:wrap;gap:6px}#switcher,.dbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:15px 0}
+#switcher{background:#e2ebe5;padding:4px;width:fit-content;border-radius:15px}
+#switcher button{background:transparent;border:none;padding:10px 24px}
+#switcher button[aria-pressed=true],#rankBar button[aria-pressed=true]{background:#184e43;color:white}
+#rankBar button{flex:1;padding:12px 5px}
+#discoverPanel p{color:#45645b;font-size:14px;line-height:1.55;margin:0}
+#discoverMeta{flex:1}
+#discoverQuery{flex:1 1 235px}
+#discoverPanel select{flex:1 1 140px}
+#discoverPanel label{font-size:14px;display:flex;align-items:center;gap:5px}
+#discoverHide{width:18px;height:18px;accent-color:#184e43}
+#discoverGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px}
+.dtile{display:flex;flex-direction:column;background:white;border-radius:16px;border:1px solid #dae1da;overflow:hidden;position:relative;min-width:0}
+.dtile a{display:block;border:none;padding:0;overflow-wrap:anywhere}
+.dtile img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#e4ece7}
+.dtile strong{display:block;padding:10px 11px 3px;line-height:1.35}
+.dtile span{padding:3px 11px 9px;overflow-wrap:anywhere;font-size:12px;color:#49685e}
+.dtile em{position:absolute;top:8px;left:8px;background:#133f38ed;color:white;border-radius:10px;padding:5px 9px;font:600 13px system-ui}
+.dtile .dnums{margin-top:auto;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.65}
+.dtile button{margin:0 9px 10px;background:#e5f4eb;color:#174d42}
+#moreRank{margin:18px auto;width:100%}
+@media(max-width:520px){#discoverGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#rankBar button{font-size:12px}#discoverPanel .dbar{gap:6px}.dtile strong{font-size:13px}}
+</style>
 <header><b>▰ Print Shelf</b><button class=primary onclick="add.showModal()">＋ Import models</button></header>
-<h1>My prints</h1><section><a target="_blank" rel="noreferrer" href="https://makerworld.com/en/collections/41402640-default-collection">Default Collection ↗</a><small id="fresh"></small></section>
+<div id="switcher"><button id="shelfView">My shelf</button><button id="findView">Discover</button></div>
+<div id="discoverPanel" hidden>
+<h1>Discover</h1>
+<div class="dbar" id="rankBar"><button>Most downloaded</button><button>Most liked</button><button>Most bookmarked</button></div>
+<p id="rankScope"></p>
+<div class="dbar"><input id="discoverQuery" type="search" placeholder="Search designs or creators" aria-label="Search designs or creators">
+<select id="discoverGroup" aria-label="Category"><option value="">All categories</option></select>
+<select id="discoverTime" aria-label="Print duration"><option value="">Any print time</option><option value="60">Under 1 hour</option><option value="180">Under 3 hours</option><option value="360">Under 6 hours</option><option value="720">Under 12 hours</option></select>
+<label><input id="discoverHide" type="checkbox"> Hide on my shelf</label><button id="discoverClear">Reset</button></div>
+<div class="dbar"><p id="discoverMeta" role="status"></p><a id="rankSource" target="_blank" rel="noreferrer">All models ↗</a></div>
+<div id="discoverGrid"></div><button id="moreRank">Show more</button>
+</div>
+<div id="shelfPanel"><h1>My prints</h1><section><a target="_blank" rel="noreferrer" href="https://makerworld.com/en/collections/41402640-default-collection">Default Collection ↗</a><small id="fresh"></small></section>
 <details><summary>Update from MakerWorld</summary><p>GitHub checks MakerWorld daily. Reload to see new models. If verification blocks a check, the last successful snapshot stays available. To add recent models, open the collection, select and copy the new model cards, then choose Import models. Existing IDs are skipped. You can also paste individual model links.</p>
 <p>On iPhone, you can set up a Safari share sheet shortcut with Run JavaScript on Web Page followed by Copy to Clipboard. Use the script below on the collection page after scrolling through new cards. Paste the result in Import models.</p>
 <button onclick="navigator.clipboard.writeText(document.querySelector('#scriptText').value).then(()=>this.textContent='Copied').catch(()=>document.querySelector('#scriptText').select())">Copy shortcut script</button>
@@ -51,7 +85,7 @@ main aside{grid-column:1/-1}.tile{position:relative;text-align:left;overflow:hid
 <label>Category for new models<input id=batch placeholder="Leave blank to auto-categorise" list=cats></label>
 <p>Only model links are imported. Repeat to add new finds without losing your edits or queue.</p><footer><button class=primary onclick="ingest()">Import</button><button onclick="add.close()">Cancel</button></footer></dialog>
 <dialog id=edit><h2>Edit model</h2><label>Name<input id=titleBox></label><label>Category<input id=groupBox list=cats></label><label>Your print time (leave both blank to use MakerWorld)<section><input id=hrs aria-label="Hours" type=number min=0 max=999 inputmode=numeric placeholder="Hours"><input id=mins aria-label="Minutes" type=number min=0 max=59 inputmode=numeric placeholder="Minutes"></section></label><label>Notes<textarea id=memo rows=3 placeholder="Filament, colour, size…"></textarea></label><footer><button class=primary onclick="saveEdit()">Save</button><button onclick="edit.close()">Cancel</button><button onclick="removeItem()">Remove</button></footer></dialog><datalist id=cats></datalist>
-<script>
+</div><script>
 let data=JSON.parse(localStorage.printShelf41402640||'[]'),tab=0,current
 const groups={'Christmas':/christmas|santa|grinch|snowman|xmas|advent|reindeer|snowflake/i,'Printer accessories':/bambu|p2s|h2d|swatch|ironing test|density test|build plate|hotend|purge|ptfe/i,'Bricks & LEGO':/brick|lego/i,'Games & characters':/pokemon|pikachu|minecraft|mario|sonic|spider.man|star wars|disney|tonie|nintendo|kirby|dinosaur|batman|marvel|yoda|game|puzzle|maze/i,'Kitchen':/kitchen|coffee|pistach|snack|mug|bottle|fridge|cup |dish|cutlery/i,'Desk & storage':/gridfinity|drawer|desk|kallax|skadis|pegboard|shelf|shelv/i,'Printer & AMS':/ams|spool|filament|scraper|nozzle|desiccant|poop|x2d|printer/i,'Organisation':/organis|organiz|storage|box|holder|rack|tray/i,'Tech':/router|phone|cable|usb/i,'Toys':/dragon|toy|flexi|fidget|sword|retractable|spinner|snapcube|articulated|transform|blaster|gun/i,'Home':/kitchen|lamp|vase|bathroom|chair|planter|photo|frame|hook|wall|light|door|plant|decor|coaster|keychain/i,'Gifts':/gift|christmas|ornament/i}
 function model(url){
@@ -261,6 +295,7 @@ if(added.length&&data.length>added.length)note.textContent=added.length+' new mo
 }
 lastCheck=Date.now()
 stampShelf(status,rows.length)
+setRanks(status.discovery)
  }catch{note.textContent='Could not refresh or save the shelf. Check your connection and browser storage.'}
 finally{refreshing=false}
 draw()
@@ -275,5 +310,78 @@ document.addEventListener('visibilitychange',checkShelf)
 window.addEventListener('pageshow',checkShelf)
 window.addEventListener('online',checkShelf)
 setInterval(checkShelf,900000)
+let discovery=null,rankMode=0,rankLimit=24
+function showDiscover(){
+ const active=location.hash==='#discover'
+ discoverPanel.hidden=!active
+ shelfPanel.hidden=active
+ shelfView.setAttribute('aria-pressed',String(!active))
+ findView.setAttribute('aria-pressed',String(active))
+ if(active)renderRanks()
+}
+shelfView.onclick=()=>{location.hash='shelf'}
+findView.onclick=()=>{location.hash='discover'}
+window.addEventListener('hashchange',showDiscover)
+function resetRanks(){rankLimit=24;renderRanks()}
+Array.from(rankBar.children).forEach((btn,i)=>btn.onclick=()=>{rankMode=i;resetRanks()})
+for(const e of [discoverGroup,discoverQuery,discoverTime,discoverHide])e.oninput=resetRanks
+discoverClear.onclick=()=>{discoverGroup.value=discoverTime.value=discoverQuery.value='';discoverHide.checked=false;resetRanks()}
+moreRank.onclick=()=>{rankLimit+=24;renderRanks()}
+function setRanks(snapshot){
+ if(!snapshot?.items?.length)return
+ discovery=snapshot
+ const before=discoverGroup.value
+ discoverGroup.replaceChildren(new Option('All categories',''))
+ const types=new Set()
+ for(const x of discovery.items){
+  const item=model(x.url)
+  x.id=item.id;x.group=item.group;types.add(x.group)
+  if(x.m)profileTimes[x.id]??=[x.m,null]
+  community[x.id]??=[x.downloads,x.b]
+ }
+ for(const g of [...types].sort())discoverGroup.add(new Option(g,g))
+ if(types.has(before))discoverGroup.value=before
+ if(!discoverPanel.hidden)renderRanks()
+}
+function renderRanks(){
+ const key=['d','l','b'][rankMode]
+ Array.from(rankBar.children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(rankMode===i)))
+ rankSource.href='https://makerworld.com/en/3d-models?designCreateSince=0&orderBy='+(rankMode===1?'likeCount':'downloadCount')
+ rankSource.textContent=rankMode===2?'Download list ↗':'Full ranking ↗'
+ moreRank.hidden=true
+ if(!discovery){rankScope.textContent='Waiting for the MakerWorld rankings…';return}
+ const sorted=discovery.items.filter(x=>x[key]!=null).sort((a,b)=>key==='b'?b.b-a.b:a[key]-b[key])
+ rankScope.textContent=key==='b'?'Bookmarks verified for '+sorted.length+' of '+discovery.items.length+' designs from the two top 100 lists. MakerWorld offers no global bookmark sort. Counts are last known.':'MakerWorld · All categories · All time · Top 100 by '+(key==='d'?'downloads':'likes')+'. Filters keep the original ranks.'
+ const saved=new Set(data.map(x=>x.id)),query=discoverQuery.value.trim().toLowerCase()
+ const hits=sorted.map((x,i)=>[x,key==='b'?i+1:x[key]]).filter(([x])=>
+ (!discoverHide.checked||!saved.has(x.id))&&(!discoverGroup.value||x.group===discoverGroup.value)&&
+ (!discoverTime.value||(x.m&&x.m<Number(discoverTime.value)))&&[x.name,x.by,x.id].join(' ').toLowerCase().includes(query))
+ discoverMeta.textContent=hits.length+' results · Lists updated '+discovery.date
+ discoverGrid.replaceChildren()
+ const fmt=n=>n==null?'—':n.toLocaleString('en-IE')
+ for(const [x,rank] of hits.slice(0,rankLimit)){
+  const tile=el(discoverGrid,'div','');tile.className='dtile'
+  const a=el(tile,'a','');a.href=x.url;a.target='_blank';a.rel='noreferrer'
+  const img=el(a,'img','');img.loading='lazy';img.alt='';img.src=x.pic
+  el(a,'em','#'+rank);el(a,'strong',x.name)
+  el(tile,'span',x.by+' · '+(x.m?displayTime(x.m):'Time unavailable'))
+  const metrics=el(tile,'span','');metrics.className='dnums'
+  for(const [i,n] of [x.downloads,x.likes,x.b].entries()){
+   const line=el(metrics,'div',fmt(n)+' '+['downloads','likes','bookmarks'][i])
+   if(i===rankMode)line.style.fontWeight='700'
+  }
+  const btn=el(tile,'button',saved.has(x.id)?'✓ On shelf':'+ Add to shelf',()=>{
+   if(data.some(r=>r.id===x.id))return
+   const item={...model(x.url),pic:x.pic,name:x.name}
+   const updated=[item,...data]
+   try{localStorage.printShelf41402640=JSON.stringify(updated)}catch{discoverMeta.textContent='Storage full. Unable to add model.';return}
+   data=updated;previous=[];draw();renderRanks()
+  });btn.disabled=saved.has(x.id)
+ }
+ if(!hits.length)el(discoverGrid,'p','No matches. Try resetting the filters.')
+ moreRank.hidden=rankLimit>=hits.length
+}
+showDiscover()
+
 initialise()
 </script>
