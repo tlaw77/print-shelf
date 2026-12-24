@@ -41,9 +41,19 @@ main aside{grid-column:1/-1}.tile{position:relative;text-align:left;overflow:hid
 .dtile button{margin:0 9px 10px;background:#e5f4eb;color:#174d42}
 #moreRank{margin:18px auto;width:100%}
 @media(max-width:520px){#discoverGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#rankBar button{font-size:12px}#discoverPanel .dbar{gap:6px}.dtile strong{font-size:13px}}
+#makerReview{padding:10px 12px;border-radius:12px;background:#e6eee8;margin:10px 0;font-size:14px}
+#makerReview summary{cursor:pointer;font-weight:600}
+#makerList{display:grid;gap:6px;max-height:300px;overflow:auto}
+#makerReview p{line-height:1.45}
+.dtile .saveActions{display:grid;gap:5px;margin:0 8px 9px}
+.dtile .saveActions button,.dtile .saveActions a{margin:0;padding:9px 3px;text-align:center;font-size:13px;border-radius:10px}
+.dtile .saveActions button[aria-pressed=true]{background:#174d42;color:white}
+.dtile .saveActions a{border:1px solid #c8d9d3}
+.dtile .saveActions button:disabled{background:#f5f6f3;color:#4c645a}
 </style>
 <header><b>▰ Print Shelf</b><button class=primary onclick="add.showModal()">＋ Import models</button></header>
 <div id="switcher"><button id="shelfView">My shelf</button><button id="findView">Discover</button></div>
+<details id="makerReview"><summary id="makerTitle">MakerWorld favourites</summary><p>Stars save to Print Shelf in this browser. To add a favourite to MakerWorld, open it below and use the bookmark icon to save it to Default Collection. It drops off this list after a successful collection sync.</p><div id="makerList"></div></details>
 <div id="discoverPanel" hidden>
 <h1>Discover</h1>
 <div class="dbar" id="rankBar"><button>Most downloaded</button><button>Most liked</button><button>Most bookmarked</button></div>
@@ -159,6 +169,7 @@ function metrics(a,x,full=false){
  icon.setAttribute('viewBox','0 0 16 16');stroke.setAttribute('d',path);stroke.setAttribute('stroke','currentColor');stroke.setAttribute('stroke-width','1.6');stroke.setAttribute('fill','none');icon.append(stroke);part.append(icon,' '+(full?label:formatStat(n))+' ')
  }}
 function draw(){
+makerReviewList()
 let nav=document.querySelector('nav'),main=document.querySelector('main'),c=cat.value
 nav.replaceChildren();main.replaceChildren();cat.replaceChildren(new Option('All categories',''));cats.replaceChildren()
 for(let k of new Set([...Object.keys(groups),'Other',...data.map(x=>x.group)])){cats.append(new Option(k,k));if(data.some(x=>x.group===k))cat.add(new Option(k+' ('+data.filter(x=>x.group===k).length+')',k))}
@@ -284,6 +295,7 @@ for(const [id,v] of Object.entries(status.reads||{})){
 let supplement=status.checked==='2026-12-21'&&status.available===247
 if(supplement)rows.unshift(...[{"name":"Vacuum ring Version 2 for filament vacuum bags","url":"https://makerworld.com/en/models/1298889-vacuum-ring-version-2-for-filament-vacuum-bags","pic":"https://makerworld.bblmw.com/makerworld/model/US9f62d6027bd4d9/design/2025-04-08_fad413f60c3848.jpg?x-oss-process=image/resize,w_400/format,webp"},{"name":"Wall-Mounted Toilet Roll Shelf","url":"https://makerworld.com/en/models/1541615-wall-mounted-toilet-roll-shelf","pic":"https://makerworld.bblmw.com/makerworld/model/USa1a795f8956c40/design/2025-06-22_664a0041228018.jpg?x-oss-process=image/resize,w_400/format,webp"},{"name":"Silica gel dryer | In just 1:30 hours, FastFast","url":"https://makerworld.com/en/models/1552641-silica-gel-dryer-in-just-1-30-hours-fastfast","pic":"https://makerworld.bblmw.com/makerworld/model/US992aed03de2a47/design/2025-06-26_b68b1611c024c.gif?x-oss-process=image/resize,w_400/format,jpeg"},{"name":"Vacuum Bag Valve Aid 2.0","url":"https://makerworld.com/en/models/3181752-vacuum-bag-valve-aid-2-0","pic":"https://makerworld.bblmw.com/makerworld/model/US19919ba246a6a3/design/437fad9acff5213f.jpg?x-oss-process=image/resize,w_400/format,webp"}])
 let hidden=new Set(JSON.parse(localStorage.printHidden41402640||'[]'))
+makerIds=new Set(rows.map(x=>model(x.url).id))
 let lookup=new Map(rows.map(x=>[model(x.url).id,x]))
 for(let x of data){let row=lookup.get(x.id);if(row)x.pic=row.pic;lookup.delete(x.id)}
 {let added=[]
@@ -310,6 +322,35 @@ document.addEventListener('visibilitychange',checkShelf)
 window.addEventListener('pageshow',checkShelf)
 window.addEventListener('online',checkShelf)
 setInterval(checkShelf,900000)
+let makerIds=null
+function makerReviewList(){
+ if(!makerIds)return
+ const missing=data.filter(x=>x.star&&!makerIds.has(x.id)&&model(x.url))
+ makerTitle.textContent='Favourites missing from last MakerWorld sync ('+missing.length+')'
+ makerList.replaceChildren()
+ for(const x of missing){
+  const a=el(makerList,'a',x.name+' ↗')
+  a.href=x.url;a.target='_blank';a.rel='noreferrer'
+ }
+}
+function discoverAction(x,action){
+ try{
+  const latest=JSON.parse(localStorage.printShelf41402640||JSON.stringify(data))
+  const existing=latest.find(r=>r.id===x.id)
+  const item=existing||{...model(x.url),pic:x.pic,name:x.name}
+  if(!existing)latest.unshift(item)
+  if(action==='star')item.star=!item.star
+  if(action==='rank'){
+   item.rank=item.rank?0:Math.max(0,...latest.map(r=>Number(r.rank)||0))+1
+   if(item.rank)item.done=false
+  }
+  localStorage.printShelf41402640=JSON.stringify(latest)
+  data=latest
+ }catch{discoverMeta.textContent='Could not save your change. Check browser storage.';return}
+ previous=[]
+ draw()
+ renderRanks()
+}
 let discovery=null,rankMode=0,rankLimit=24
 function showDiscover(){
  const active=location.hash==='#discover'
@@ -370,13 +411,18 @@ function renderRanks(){
    const line=el(metrics,'div',fmt(n)+' '+['downloads','likes','bookmarks'][i])
    if(i===rankMode)line.style.fontWeight='700'
   }
-  const btn=el(tile,'button',saved.has(x.id)?'✓ On shelf':'+ Add to shelf',()=>{
-   if(data.some(r=>r.id===x.id))return
-   const item={...model(x.url),pic:x.pic,name:x.name}
-   const updated=[item,...data]
-   try{localStorage.printShelf41402640=JSON.stringify(updated)}catch{discoverMeta.textContent='Storage full. Unable to add model.';return}
-   data=updated;previous=[];draw();renderRanks()
-  });btn.disabled=saved.has(x.id)
+  const actions=el(tile,'div','');actions.className='saveActions'
+  const item=data.find(r=>r.id===x.id)
+  const star=el(actions,'button',item?.star?'★ Favourited':'☆ Favourite',()=>discoverAction(x,'star'))
+  star.setAttribute('aria-pressed',String(!!item?.star))
+  const shelf=el(actions,'button',item?'✓ On shelf':'+ Add to shelf',()=>discoverAction(x,'shelf'))
+  shelf.disabled=!!item
+  const queue=el(actions,'button',item?.rank?'✓ Queued · '+item.rank:'+ Add to queue',()=>discoverAction(x,'rank'))
+  queue.setAttribute('aria-pressed',String(!!item?.rank))
+  if(item?.star){
+   const link=el(actions,'a',makerIds?.has(x.id)?'✓ In MakerWorld ↗':'Open MakerWorld ↗')
+   link.href=x.url;link.target='_blank';link.rel='noreferrer'
+  }
  }
  if(!hits.length)el(discoverGrid,'p','No matches. Try resetting the filters.')
  moreRank.hidden=rankLimit>=hits.length
