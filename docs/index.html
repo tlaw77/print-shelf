@@ -154,13 +154,16 @@ function meetsLimits(x){
  (!stage.value||(stage.value==='new'?!x.done:stage.value==='free'?!x.rank:!x.rank&&!x.done))
 }
 function timeSort(a,b,dir){let u=duration(a),v=duration(b);return !u||!v?Number(!u)-Number(!v):dir*(u-v)}
-function metrics(a,x,full=false){
+function timeBadge(a,x,full=false){
  let minutes=duration(x)
  let chip=el(a,'div',(minutes?'◷ ':'')+(minutes||profileTimes[x.id]?.[1]!==0?displayTime(minutes):'No print profile')+(full&&minutes?' estimated':''))
  let plates=personalTime(x)?0:profileTimes[x.id]?.[1]
  if(plates&&(full||plates>1))chip.append(' · '+plates+(plates===1?' plate':' plates'))
  if(full&&minutes)el(a,'small',personalTime(x)?'Your estimate':'First MakerWorld profile · All printers. Check your selected profile in Handy.').style.display='block'
  chip.className='clock t'+bucket(minutes)
+}
+function metrics(a,x,full=false){
+ timeBadge(a,x,full)
  let line=el(a,'div','');line.className='metric'
  for(let [key,path] of [['downloads','M2 10v4h12v-4M8 1v9M4 6l4 4 4-4'],['bookmarks','M3 2h10v12l-5-3-5 3z']]){
  let n=countFor(x,key),label=(n==null?'Unknown':n.toLocaleString('en-IE'))+' '+key
@@ -385,6 +388,8 @@ function setRanks(snapshot){
  if(!discoverPanel.hidden)renderRanks()
 }
 function renderRanks(){
+ const saved=new Map(data.map(r=>[r.id,r]))
+ const minutesFor=x=>duration(saved.get(x.id)||x)
  const key=['d','l','b'][rankMode]
  Array.from(rankBar.children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(rankMode===i)))
  rankSource.href='https://makerworld.com/en/3d-models?designCreateSince=0&orderBy='+(rankMode===1?'likeCount':'downloadCount')
@@ -393,10 +398,10 @@ function renderRanks(){
  if(!discovery){rankScope.textContent='Waiting for the MakerWorld rankings…';return}
  const sorted=discovery.items.filter(x=>x[key]!=null).sort((a,b)=>key==='b'?b.b-a.b:a[key]-b[key])
  rankScope.textContent=key==='b'?'Bookmarks verified for '+sorted.length+' of '+discovery.items.length+' designs from the two top 100 lists. MakerWorld offers no global bookmark sort. Counts are last known.':'MakerWorld · All categories · All time · Top 100 by '+(key==='d'?'downloads':'likes')+'. Filters keep the original ranks.'
- const saved=new Set(data.map(x=>x.id)),query=discoverQuery.value.trim().toLowerCase()
+ const query=discoverQuery.value.trim().toLowerCase()
  const hits=sorted.map((x,i)=>[x,key==='b'?i+1:x[key]]).filter(([x])=>
  (!discoverHide.checked||!saved.has(x.id))&&(!discoverGroup.value||x.group===discoverGroup.value)&&
- (!discoverTime.value||(x.m&&x.m<Number(discoverTime.value)))&&[x.name,x.by,x.id].join(' ').toLowerCase().includes(query))
+ (!discoverTime.value||(minutesFor(x)&&minutesFor(x)<Number(discoverTime.value)))&&[x.name,x.by,x.id].join(' ').toLowerCase().includes(query))
  discoverMeta.textContent=hits.length+' results · Lists updated '+discovery.date
  discoverGrid.replaceChildren()
  const fmt=n=>n==null?'—':n.toLocaleString('en-IE')
@@ -405,14 +410,15 @@ function renderRanks(){
   const a=el(tile,'a','');a.href=x.url;a.target='_blank';a.rel='noreferrer'
   const img=el(a,'img','');img.loading='lazy';img.alt='';img.src=x.pic
   el(a,'em','#'+rank);el(a,'strong',x.name)
-  el(tile,'span',x.by+' · '+(x.m?displayTime(x.m):'Time unavailable'))
+  const item=saved.get(x.id)
+  el(tile,'span',x.by)
+  timeBadge(tile,item||x)
   const metrics=el(tile,'span','');metrics.className='dnums'
   for(const [i,n] of [x.downloads,x.likes,x.b].entries()){
    const line=el(metrics,'div',fmt(n)+' '+['downloads','likes','bookmarks'][i])
    if(i===rankMode)line.style.fontWeight='700'
   }
   const actions=el(tile,'div','');actions.className='saveActions'
-  const item=data.find(r=>r.id===x.id)
   const star=el(actions,'button',item?.star?'★ Favourited':'☆ Favourite',()=>discoverAction(x,'star'))
   star.setAttribute('aria-pressed',String(!!item?.star))
   const shelf=el(actions,'button',item?'✓ On shelf':'+ Add to shelf',()=>discoverAction(x,'shelf'))
