@@ -61,7 +61,9 @@ def enrich(page,rows):
         if time.monotonic()-start>210: break
         try:
             resp=page.goto(links[k],wait_until='domcontentloaded',timeout=12000)
-            if not resp or resp.status in (403,429,503): break
+            if not resp or resp.status in (401,403,429,503) or challenge(page):
+                page.pause_fetch=True
+                break
             if not resp.ok or not re.match(r'https://makerworld.com/en/models/'+k+r'\b',page.url): continue
             page.wait_for_timeout(1500)
             text=page.locator('body').inner_text(timeout=3000)
@@ -127,15 +129,62 @@ def discover(page,old):
             break
     return dict(date=datetime.now(timezone.utc).date().isoformat(),items=list(merged.values()))
 
+def challenge(page):
+    return bool(re.search(r'just a moment|verify you are human|security verification|checking your browser',
+                          page.title()+' '+page.locator('body').inner_text(timeout=5000)[:1500],re.I))
+
+def open_collection(page):
+    from playwright.sync_api import TimeoutError, Error
+    from email.utils import parsedate_to_datetime
+    import time
+    for attempt in range(3):
+        wait=15*(attempt+1)
+        try:
+            response=page.goto(URL,wait_until='domcontentloaded',timeout=45000)
+        except TimeoutError:
+            reason='navigation timeout'
+        except Error as error:
+            if not any(x in str(error) for x in ('ERR_CONNECTION_RESET','ERR_TIMED_OUT','ERR_NETWORK_CHANGED')):
+                raise RuntimeError('Collection navigation failed') from None
+            reason='temporary network error'
+        else:
+            if not response:
+                raise RuntimeError('No collection response')
+            code=response.status
+            print('Collection HTTP',code,'redirected',bool(response.request.redirected_from),flush=True)
+            if response.headers.get('cf-mitigated')=='challenge' or challenge(page):
+                raise RuntimeError('Verification required. Stopping this run.')
+            if page.url.split('?')[0].rstrip('/')!=URL:
+                raise RuntimeError('Unexpected collection destination')
+            if response.ok:
+                try:
+                    page.locator('a[href*="/models/"]').first.wait_for(state='attached',timeout=25000)
+                except TimeoutError:
+                    raise RuntimeError('Verification required' if challenge(page) else 'No model cards found. Review collection layout or visibility.') from None
+                return
+            reason=f'HTTP {code}'
+            if code not in (408,429,500,502,503,504):
+                raise RuntimeError('Collection '+reason)
+            header=response.headers.get('retry-after')
+            if header:
+                try:
+                    wait=max(wait,int(header) if header.isdecimal() else parsedate_to_datetime(header).timestamp()-time.time())
+                except (ValueError,TypeError,OverflowError):
+                    break
+            elif code==429:
+                wait=60
+        if attempt==2 or wait>90 or (reason=='HTTP 429' and attempt>=1):
+            break
+        print('Collection',reason,'retry in',round(wait),'seconds',flush=True)
+        time.sleep(wait)
+    raise RuntimeError('Collection deferred until next run: '+reason)
+
 def refresh():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         browser=pw.chromium.launch()
         page=browser.new_page()
-        response=page.goto(URL,wait_until='domcontentloaded',timeout=45000)
-        if not response or not response.ok or '/collections/41402640' not in page.url:
-            raise RuntimeError('Collection inaccessible. Check visibility or verification.')
-        page.locator('a[href*="/models/"]').first.wait_for(state='attached',timeout=25000)
+        open_collection(page)
         def body():
             return page.locator('body').inner_text().replace(',','')
         total=int(re.search(r'(\d+)\s+models?\b',body(),re.I)[1])
@@ -153,14 +202,22 @@ def refresh():
             if len(items)+unavailable==total and all(x['pic'] and x['name'] for x in items.values()): break
             page.keyboard.press('End')
             page.wait_for_timeout(2200)
-            if 'verify you are human' in body().lower(): raise RuntimeError('Verification required')
+            if challenge(page): raise RuntimeError('Verification required')
         validate(list(items.values()),total,unavailable)
         stamp=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-        reads=enrich(page,list(items.values()))
+        try:
+            reads=enrich(page,list(items.values()))
+        except Exception:
+            print('Keeping previous print times for matching IDs')
+            prior=json.loads((ROOT/'status.json').read_text()).get('reads',{})
+            ids={url.split('/models/')[1].split('-')[0] for url in items}
+            reads={k:v for k,v in prior.items() if k in ids}
         disc=json.loads((ROOT/'status.json').read_text()).get('discovery')
-        if not re.search('verify you are human|security verification|just a moment',page.title(),re.I):
-            try: disc=discover(page,disc or {})
-            except Exception: print('Retaining previous discovery lists')
+        try:
+            if not getattr(page,'pause_fetch',False) and not challenge(page):
+                disc=discover(page,disc or {})
+        except Exception:
+            print('Retaining previous discovery lists')
         browser.close()
     rows=list(items.values())
     validate(rows,total,unavailable)
