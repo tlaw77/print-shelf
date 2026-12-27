@@ -267,6 +267,12 @@ function age(ms){
  return h<24?h+' hr'+(mins%60?' '+mins%60+' min':'')+' ago':Math.floor(h/24)+(h<48?' day ago':' days ago')
 }
 function tickShelf(){
+ const health=fresh.querySelector('[data-checked]')
+ if(health){
+   const elapsed=Date.now()-Date.parse(health.dataset.checked)
+   health.textContent=!Number.isFinite(elapsed)||elapsed<0?'Check time unknown':elapsed>=36*3600000?'Update overdue · Showing last saved collection':'Updated within 36 hours'
+   health.style.color=elapsed>=36*3600000?'#b45309':'inherit'
+ }
  for(const t of fresh.querySelectorAll('time')){
  const d=new Date(t.dateTime)
  t.textContent=age(Date.now()-d.getTime())
@@ -278,8 +284,11 @@ function stampShelf(status,n){
  const at=status.checkedAt||(manual?'2026-12-24T12:24:15Z':null)
  function clock(iso){const t=document.createElement('time');t.dateTime=iso;return t}
  fresh.replaceChildren(manual?'Collection published ':'MakerWorld checked ',at?clock(at):status.checked,' · '+n+' available\n')
- if(location.protocol!=='file:')fresh.append('Dashboard checked ',clock(new Date(lastCheck).toISOString()),' · Auto-add on')
+ if(location.protocol!=='file:')fresh.append('Dashboard checked ',clock(new Date(lastCheck).toISOString()))
  else fresh.append('Offline copy')
+ const health=document.createElement('strong')
+ health.dataset.checked=at||''
+ fresh.append('\n',health,' · ',at?new Date(at).toLocaleString('en-IE',{dateStyle:'medium',timeStyle:'short'}):status.checked)
  tickShelf()
 }
 setInterval(tickShelf,10000)
